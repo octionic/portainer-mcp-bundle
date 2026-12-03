@@ -36,6 +36,12 @@ EOF
 }
 dc() { docker compose --env-file "$ENVF" "$@"; }
 
+# Make the source look like an older Portainer (created with -H): its environment is called "primary".
+K0=$(cat tests/.run/data/setup/api-key)
+for id in $(docker compose --env-file tests/env.local exec -T mcp-auth curl -fsS -H "X-API-KEY: $K0" http://portainer:9000/api/endpoints 2>/dev/null | tr '{' '\n' | grep '"URL":"tcp://' | sed -n 's/.*"Id":\([0-9]*\).*/\1/p'); do
+  docker compose --env-file tests/env.local exec -T mcp-auth curl -fsS -X PUT -H "X-API-KEY: $K0" -H 'Content-Type: application/json' \
+    -d '{"Name":"primary"}' "http://portainer:9000/api/endpoints/$id" >/dev/null 2>&1
+done
 docker compose --env-file tests/env.local stop portainer >/dev/null 2>&1   # consistent copy
 rm -rf "$MIG"; mkdir -p "$MIG/data"; cp -R "$SRC" "$MIG/data/portainer"
 docker compose --env-file tests/env.local start portainer >/dev/null 2>&1
@@ -55,6 +61,8 @@ K=$(cat "$MIG/data/setup/api-key" 2>/dev/null || true)
 n=$(dc exec -T mcp-auth curl -fsS -H "X-API-KEY: $K" http://portainer:9000/api/users/1/tokens 2>/dev/null | grep -o '"description":"portainer-mcp-bundle"' | wc -l | tr -d ' ')
 [ "$n" = 1 ] && pass "migrated data: exactly one bundle API key" || fail "migrated data: $n bundle API keys"
 urls=$(dc exec -T mcp-auth curl -fsS -H "X-API-KEY: $K" http://portainer:9000/api/endpoints 2>/dev/null | grep -o '"URL":"[^"]*"' | tr '\n' ' ')
+envs=$(echo "$urls" | grep -o '"URL"' | wc -l | tr -d ' ')
+[ "$envs" = 1 ] && pass "migrated data: exactly one environment (no duplicate)" || fail "migrated data: $envs environments: $urls"
 echo "$urls" | grep -q '"URL":"tcp://mcpbundle-migration-agent:9001"' && pass "migrated data: environment points at this bundle's agent" || fail "migrated data: environments $urls"
 dc down -v >/dev/null 2>&1; rm -rf "$MIG"
 

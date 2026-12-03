@@ -75,21 +75,23 @@ has_agent_env() {
   return 1
 }
 if ! has_agent_env; then
-  # Our own environment from an earlier run, with an old address (AGENT_IP changed): repoint it.
-  OWN_ID=$(call GET /endpoints '' "$AUTH" | tr '{' '\n' | grep '"Name":"bundle-agent"' | sed -n 's/.*"Id":\([0-9]*\).*/\1/p' | head -n1)
+  # The local environment under an outdated address: "primary" (what Portainer's -H flag created,
+  # so a migrated Portainer usually has it) or "bundle-agent" (older bundle versions). Repoint it,
+  # so its stacks stay attached, instead of adding a second environment.
+  OWN_ID=$(call GET /endpoints '' "$AUTH" | tr '{' '\n' | grep -e '"Name":"primary"' -e '"Name":"bundle-agent"' | sed -n 's/.*"Id":\([0-9]*\).*/\1/p' | head -n1)
   if [ -n "$OWN_ID" ]; then
     call PUT "/endpoints/$OWN_ID" "{\"URL\":\"$AGENT_URL\"}" "$AUTH" >/dev/null
-    [ "$(status)" = 200 ] || fail "could not update the 'bundle-agent' environment to $AGENT_URL (HTTP $(status))"
-    echo "setup: pointed the 'bundle-agent' environment at $AGENT_URL"
+    [ "$(status)" = 200 ] || fail "could not point environment $OWN_ID at $AGENT_URL (HTTP $(status))"
+    echo "setup: pointed environment $OWN_ID at $AGENT_URL"
   fi
 fi
 if ! has_agent_env; then
   # Portainer checks the agent when adding it; the agent may still be starting.
   for i in $(seq 1 30); do
     if curl -fsS -o /dev/null -X POST -H "$AUTH" "$API/endpoints" \
-         -F Name=bundle-agent -F EndpointCreationType=2 -F URL="$AGENT_URL" -F GroupID=1 \
+         -F Name=primary -F EndpointCreationType=2 -F URL="$AGENT_URL" -F GroupID=1 \
          -F TLS=true -F TLSSkipVerify=true -F TLSSkipClientVerify=true 2>/dev/null; then
-      echo "setup: added the agent environment 'bundle-agent'"; break
+      echo "setup: added the agent environment 'primary'"; break
     fi
     [ "$i" = 30 ] && fail "could not add the agent environment ($AGENT_URL) to Portainer - is the agent running? See: docker compose logs agent"
     sleep 3

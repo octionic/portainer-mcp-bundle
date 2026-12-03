@@ -40,10 +40,12 @@ If `setup` says it can't log in, `ADMIN_PASSWORD` doesn't match your Portainer p
 
 ## 6. Check your environments
 
-The bundle brings its own agent and adds it as the environment `bundle-agent` if none of yours
-points at it. In Portainer, open **Environments**:
+The bundle brings its own agent. If your old environment is called `primary` (the usual name),
+setup points it at the new agent, so its stacks stay attached. Otherwise setup adds an environment
+`primary` for the new agent. In Portainer, open **Environments**:
 
-- An environment that pointed at your **old agent** (for example `tcp://agent:9001` on another network) or at the Docker socket: edit its URL to `tcp://172.31.250.202:9001` (the bundle's agent; `AGENT_IP` if you changed it), or remove it and use `bundle-agent`.
+- An environment that pointed at your **old agent** (for example `tcp://agent:9001` on another network) or at the Docker socket: edit its URL to `tcp://172.31.250.202:9001` (the bundle's agent; `AGENT_IP` if you changed it), or remove it and use the new `primary`. Keep the environment your stacks belong to: deleting it
+makes Portainer forget them.
 - **Edge** environments and environments on other servers keep working only if their address (and ports such as 8000/9443) is still reachable. Re-point or remove them as needed.
 
 ## 7. Remove the old Portainer
