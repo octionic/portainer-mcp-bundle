@@ -9,13 +9,13 @@ You    ──HTTPS──▶ portainer.example.com ──────────
 ```
 
 - **Add it to Claude like any connector.** OAuth login with one password. No developer mode, no tokens to paste.
-- **Read-only by default.** Claude can look at everything and change nothing until you switch it on.
+- **Read-only by default.** Claude can look and not change anything until you switch it on. This prevents accidents; it isn't a lock against someone who has your MCP password (see [write access](docs/write-access.md)).
 - **Versions that fit together.** Portainer, its agent and the MCP are upgraded as a set, on Portainer's long-term-support (LTS) line.
-- **Only official, maintained images.** Nothing to build.
+- **Only published, maintained images** (Portainer's own, plus [mcp-auth-proxy](https://github.com/sigbit/mcp-auth-proxy) for the login). Nothing to build.
 
 ## Before you start
 
-- A Linux server with Docker and Docker Compose v2 (`docker compose version` works).
+- A Linux server with Docker and Docker Compose v2.24 or newer (`docker compose version`).
 - Two DNS names pointing at the server, e.g. `portainer.example.com` and `mcp.example.com`.
 - Ports 80 and 443 reachable from the internet (for the certificates).
 
@@ -37,13 +37,13 @@ cp .env.example .env
 | Fresh server, you prefer Traefik | Traefik included |
 | Already runs Traefik on 80/443 | Your existing Traefik, then read [docs/traefik.md](docs/traefik.md) |
 
-**3. Fill in `.env`:** your two domains, your email, and three secrets:
+**3. Fill in `.env`:** your two domains, your email, and three secrets. Generate each one:
 
 ```sh
-openssl rand -hex 32     # paste as MCP_GATE_TOKEN
+openssl rand -hex 24     # run three times: ADMIN_PASSWORD, MCP_PASSWORD, MCP_GATE_TOKEN
 ```
 
-`ADMIN_PASSWORD` is your Portainer login. `MCP_PASSWORD` is what you type when Claude connects. Use two different, long passwords.
+`ADMIN_PASSWORD` is your Portainer login. `MCP_PASSWORD` is what you type when Claude connects. Keep the values inside the `'single quotes'` from the example file.
 
 **4. Start**
 

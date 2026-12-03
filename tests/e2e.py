@@ -219,17 +219,15 @@ def main():
         check("MCP reaches Portainer (EndpointList returns an environment)", isinstance(envs, list) and len(envs) > 0, str(msg)[:300])
         env_id = envs[0].get("Id", 1) if isinstance(envs, list) and envs and isinstance(envs[0], dict) else 1
 
-        def proxy(method, path, i):
-            _, _, m = mcp_call(c, mbase, token, {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {
-                "name": "docker_proxy", "arguments": {"environment_id": env_id, "path": path, "method": method}}}, session)
-            return json.dumps((m or {}).get("result", m))
-
-        out = proxy("GET", "/version", 20)
-        check("MCP queries Docker live through the agent", "ApiVersion" in out, out[:300])
-        if ro:
-            out = proxy("POST", "/containers/create", 21)
-            check("Read-only: docker_proxy refuses a write", "ApiVersion" not in out and '"Id"' not in out
-                  and ("read" in out.lower() or "isError\": true" in out or "not allowed" in out.lower()), out[:300])
+        _, _, m = {}, {}, None
+        for i in range(2):  # guidance gate may answer the first call
+            _, _, m = mcp_call(c, mbase, token, {"jsonrpc": "2.0", "id": 20 + i, "method": "tools/call", "params": {
+                "name": "dockerImagesList", "arguments": {"environmentId": env_id}}}, session)
+            if "portainer/agent" in json.dumps(m):
+                break
+        check("MCP queries Docker live through the agent", "portainer/agent" in json.dumps(m), json.dumps(m)[:300])
+        if ro and os.environ.get("E2E_EXPECT_NO_PROXY", "1") == "1":
+            check("Read-only: raw Docker API tool (docker_proxy) is off", "docker_proxy" not in names)
 
         prev = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".run", "token-" + env.get("COMPOSE_PROJECT_NAME", "default"))
         old_token = open(prev).read().strip() if os.path.exists(prev) else ""

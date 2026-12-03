@@ -29,6 +29,7 @@ DATA_DIR=./$MIG/data
 BUNDLE_SUBNET=172.31.251.0/24
 BUNDLE_IP_RANGE=172.31.251.0/25
 MCP_AUTH_IP=172.31.251.200
+MCP_IP=172.31.251.201
 EOF
 }
 dc() { docker compose --env-file "$ENVF" "$@"; }

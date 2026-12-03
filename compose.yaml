@@ -39,8 +39,6 @@ services:
     entrypoint: ["/bin/sh", "/bundle/init.sh"]
     environment:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      # Not used by the script (it reads the secret); makes an empty password stop startup early.
-      REQUIRE_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
     secrets: [admin_password]
     volumes:
       - ./setup/init.sh:/bundle/init.sh:ro
@@ -57,22 +55,28 @@ services:
       PORTAINER_URL: http://portainer:9000
       # Shared gate secret; only the login proxy knows it and adds it to every request.
       PORTAINER_MCP_AUTH_TOKEN: ${MCP_GATE_TOKEN:?set MCP_GATE_TOKEN in .env}
-      PORTAINER_MCP_ALLOWED_HOSTS: ${MCP_DOMAIN},portainer-mcp:17717,portainer-mcp
+      PORTAINER_MCP_ALLOWED_HOSTS: ${MCP_DOMAIN},${MCP_IP:-172.31.250.201}:17717
       # TLS ends at the web server; trust X-Forwarded-Proto only from the login proxy's fixed IP.
       PORTAINER_MCP_TRUST_PROXY_TLS: "1"
       PORTAINER_MCP_FORWARDED_ALLOW_IPS: ${MCP_AUTH_IP:-172.31.250.200}
       PORTAINER_READ_ONLY: ${PORTAINER_READ_ONLY:-1}
+      # The raw Docker API tool can read any container's files and settings (secrets included),
+      # even in read-only mode. Off by default; see docs/write-access.md.
+      PORTAINER_NO_PROXY: ${PORTAINER_NO_PROXY:-1}
     depends_on:
       portainer:
         condition: service_healthy
-    networks: [bundle]
+    networks:
+      bundle:
+        ipv4_address: ${MCP_IP:-172.31.250.201}
 
   mcp-auth:
     image: ghcr.io/sigbit/mcp-auth-proxy:2.11.1
     restart: unless-stopped
     # The wrapper reads the API key written by `setup` and passes it on as a header.
     entrypoint: ["/bin/sh", "/bundle/proxy-entrypoint.sh"]
-    command: ["http://portainer-mcp:17717"]
+    # By fixed address: on a shared Traefik network a name could be answered by another container.
+    command: ["http://${MCP_IP:-172.31.250.201}:17717"]
     environment:
       EXTERNAL_URL: https://${MCP_DOMAIN:?set MCP_DOMAIN in .env}
       NO_AUTO_TLS: "true"
@@ -103,6 +107,11 @@ services:
     networks:
       bundle:
         ipv4_address: ${MCP_AUTH_IP:-172.31.250.200}
+
+# Stops `docker compose` early with a clear message when ADMIN_PASSWORD is empty, without
+# putting the password into any container's environment.
+x-required:
+  admin-password: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
 
 secrets:
   admin_password:

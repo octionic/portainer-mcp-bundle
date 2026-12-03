@@ -23,6 +23,7 @@ Do steps 1–3 of the [install guide](../README.md#install). In `.env`:
 
 ```sh
 docker stop <your-portainer-container> <your-old-portainer-agent>
+ls data/portainer 2>/dev/null && echo "data/portainer exists already - remove it first (trial start?)"
 sudo mkdir -p data && sudo cp -a <old-data-folder> data/portainer
 ```
 
@@ -39,7 +40,8 @@ If `setup` says it can't log in, `ADMIN_PASSWORD` doesn't match your Portainer p
 
 ## 6. Check your environments
 
-The bundle brings its own agent. In Portainer, open **Environments**:
+The bundle brings its own agent and adds it as the environment `bundle-agent` if none of yours
+points at `tcp://agent:9001`. In Portainer, open **Environments**:
 
 - An environment that pointed at your **old agent** (for example `tcp://agent:9001` on another network) or at the Docker socket: edit its URL to `tcp://agent:9001`, or add a new **Agent** environment with that URL and remove the old one.
 - **Edge** environments and environments on other servers keep working only if their address (and ports such as 8000/9443) is still reachable. Re-point or remove them as needed.

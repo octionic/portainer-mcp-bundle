@@ -29,13 +29,16 @@ fi
 
 echo "== Backing up Portainer data to $BACKUPS/portainer-$STAMP.tar.gz"
 dc stop portainer >/dev/null
-mkdir -p "$BACKUPS"
-# Through a container, so it works even when the data folder belongs to root.
-docker run --rm -v "$DATA:/src:ro" -v "$BACKUPS:/dst" --entrypoint tar \
-  "$(dc config --images | grep curlimages/curl | head -1)" -czf "/dst/portainer-$STAMP.tar.gz" -C /src . \
-  || { dc start portainer >/dev/null; echo "Backup failed - nothing was changed."; exit 1; }
+# From here on, any failure must not leave Portainer stopped.
+trap 'echo "Upgrade did not finish - starting Portainer again. Check the messages above."; dc start portainer >/dev/null 2>&1' EXIT
+# In a root container, so it works when the data folder belongs to root (normal on Linux).
+PARENT=$(cd "$(dirname "$DATA")" && pwd)
+docker run --rm --user 0:0 -v "$PARENT:/parent" --entrypoint sh \
+  "$(dc config --images | grep curlimages/curl | head -1)" \
+  -c "mkdir -p /parent/backups && tar -czf /parent/backups/portainer-$STAMP.tar.gz -C /parent/portainer ."
 
 echo "== Pulling images and restarting"
 dc pull --quiet
 dc up -d --wait --wait-timeout 300
+trap - EXIT
 echo "== Done. Backup: $BACKUPS/portainer-$STAMP.tar.gz"

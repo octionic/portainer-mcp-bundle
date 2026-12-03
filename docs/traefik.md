@@ -17,4 +17,4 @@ Then `docker compose up -d` as usual. Your Traefik must have the Docker provider
 
 **Router names.** The bundle's routers are called `mcpbundle-portainer` and `mcpbundle-mcp`. If those names are taken on your Traefik, set `TRAEFIK_ROUTER_PREFIX` in `.env`.
 
-**Address ranges.** If the bundle's private network (`172.31.250.0/24`) clashes with one on your server, set `BUNDLE_SUBNET`, `BUNDLE_IP_RANGE` and `MCP_AUTH_IP` in `.env` (see `.env.example`).
+**Address ranges.** If the bundle's private network (`172.31.250.0/24`) clashes with one on your server, set `BUNDLE_SUBNET`, `BUNDLE_IP_RANGE`, `MCP_AUTH_IP` and `MCP_IP` in `.env` (see `.env.example`).

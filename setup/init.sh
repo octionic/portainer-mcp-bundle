@@ -1,44 +1,75 @@
 #!/bin/sh
-# Creates the Portainer API key that the MCP uses, and stores it in /out/api-key.
-# Safe to run any number of times: an existing, still-valid key is kept.
+# One-shot setup, safe to run any number of times:
+#   - makes sure Portainer has an environment for the bundle's agent (tcp://agent:9001)
+#   - makes sure /out/api-key holds a valid Portainer API key for the MCP (kept if still valid)
 set -eu
 
 API=http://portainer:9000/api
 KEY_FILE=/out/api-key
 DESC=portainer-mcp-bundle
+AGENT_URL=tcp://agent:9001
 PASSWORD=$(cat /run/secrets/admin_password)
+[ -n "$PASSWORD" ] || { echo "setup: ADMIN_PASSWORD is empty - set it in .env" >&2; exit 1; }
 
 fail() { echo "setup: $*" >&2; exit 1; }
 
-# Prints the response body; empty on any HTTP error.
-call() { # method path [json] [auth-header]
-  curl -fsS -X "$1" ${4:+-H "$4"} -H 'Content-Type: application/json' \
-    ${3:+--data "$3"} "$API$2" 2>/dev/null || true
+# call METHOD PATH [JSON] [HEADER] -> body on stdout; HTTP status in $STATUS_FILE
+STATUS_FILE=$(mktemp)
+call() {
+  curl -sS -o /tmp/body -w '%{http_code}' -X "$1" ${4:+-H "$4"} -H 'Content-Type: application/json' \
+    ${3:+--data-binary "$3"} "$API$2" > "$STATUS_FILE" 2>/tmp/curl-err || echo 000 > "$STATUS_FILE"
+  cat /tmp/body 2>/dev/null || true
 }
-json_get() { # key  (string or number value, first match)
+status() { cat "$STATUS_FILE"; }
+json_get() { # key -> first string/number value
   sed -n "s/.*\"$1\":\"\{0,1\}\([^\",}]*\).*/\1/p" | head -n1
 }
+json_str() { # text -> JSON string literal (escapes \ and ")
+  printf '"%s"' "$(printf '%s' "$1" | sed 's/[\\"]/\\&/g')"
+}
+key_valid() { # three tries, so a brief hiccup doesn't replace a good key
+  [ -s "$KEY_FILE" ] || return 1
+  for _ in 1 2 3; do
+    call GET /users/me '' "X-API-KEY: $(cat "$KEY_FILE")" >/dev/null
+    [ "$(status)" = 200 ] && return 0
+    sleep 2
+  done
+  return 1
+}
 
-if [ -s "$KEY_FILE" ] && [ -n "$(call GET /users/me '' "X-API-KEY: $(cat "$KEY_FILE")")" ]; then
-  echo "setup: API key present and valid, nothing to do"
-  exit 0
+if key_valid; then
+  AUTH="X-API-KEY: $(cat "$KEY_FILE")"
+  echo "setup: API key present and valid"
+else
+  BODY=$(call POST /auth "{\"username\":$(json_str "$ADMIN_USERNAME"),\"password\":$(json_str "$PASSWORD")}")
+  JWT=$(printf '%s' "$BODY" | json_get jwt)
+  [ -n "$JWT" ] || fail "cannot log in to Portainer as '$ADMIN_USERNAME' (HTTP $(status): $BODY $(cat /tmp/curl-err 2>/dev/null)).
+  ADMIN_PASSWORD in .env must be that user's current Portainer password (after a migration: your old one)."
+  AUTH="Authorization: Bearer $JWT"
+  USER_ID=$(call GET /users/me '' "$AUTH" | json_get Id)
+  [ -n "$USER_ID" ] || fail "cannot read the admin user from Portainer (HTTP $(status))"
+
+  # Remove keys an earlier run left behind, so exactly one bundle key exists.
+  call GET "/users/$USER_ID/tokens" '' "$AUTH" | tr '{' '\n' | grep "\"description\":\"$DESC\"" |
+    sed -n 's/.*"id":\([0-9]*\).*/\1/p' | while read -r id; do
+      call DELETE "/users/$USER_ID/tokens/$id" '' "$AUTH" >/dev/null
+    done
+
+  BODY=$(call POST "/users/$USER_ID/tokens" "{\"description\":\"$DESC\",\"password\":$(json_str "$PASSWORD")}" "$AUTH")
+  KEY=$(printf '%s' "$BODY" | json_get rawAPIKey)
+  [ -n "$KEY" ] || fail "Portainer did not return an API key (HTTP $(status): $BODY)"
+  umask 077
+  printf '%s' "$KEY" > "$KEY_FILE.tmp" && mv "$KEY_FILE.tmp" "$KEY_FILE"
+  AUTH="X-API-KEY: $KEY"
+  echo "setup: created API key for the MCP"
 fi
 
-JWT=$(call POST /auth "{\"username\":\"$ADMIN_USERNAME\",\"password\":\"$PASSWORD\"}" | json_get jwt)
-[ -n "$JWT" ] || fail "cannot log in to Portainer as '$ADMIN_USERNAME'. ADMIN_PASSWORD in .env must be that user's current Portainer password (after a migration: your old password)."
-AUTH="Authorization: Bearer $JWT"
-USER_ID=$(call GET /users/me '' "$AUTH" | json_get Id)
-[ -n "$USER_ID" ] || fail "cannot read the admin user from Portainer"
-
-# Remove keys a previous run left behind, so exactly one bundle key exists.
-call GET "/users/$USER_ID/tokens" '' "$AUTH" | tr '{' '\n' | grep "\"description\":\"$DESC\"" |
-  sed -n 's/.*"id":\([0-9]*\).*/\1/p' | while read -r id; do
-    call DELETE "/users/$USER_ID/tokens/$id" '' "$AUTH" >/dev/null
-  done
-
-KEY=$(call POST "/users/$USER_ID/tokens" "{\"description\":\"$DESC\",\"password\":\"$PASSWORD\"}" "$AUTH" | json_get rawAPIKey)
-[ -n "$KEY" ] || fail "Portainer did not return an API key"
-
-umask 077
-printf '%s' "$KEY" > "$KEY_FILE.tmp" && mv "$KEY_FILE.tmp" "$KEY_FILE"
-echo "setup: created API key for the MCP"
+# The agent environment: a fresh install gets it from Portainer's -H flag; a migrated
+# Portainer (or one where it was deleted) gets it here.
+if ! call GET /endpoints '' "$AUTH" | grep -q "\"URL\":\"$AGENT_URL\""; then
+  curl -fsS -o /dev/null -X POST -H "$AUTH" "$API/endpoints" \
+    -F Name=bundle-agent -F EndpointCreationType=2 -F URL="$AGENT_URL" -F GroupID=1 \
+    -F TLS=true -F TLSSkipVerify=true -F TLSSkipClientVerify=true \
+    || fail "could not add the agent environment ($AGENT_URL) to Portainer"
+  echo "setup: added the agent environment 'bundle-agent'"
+fi
