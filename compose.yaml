@@ -67,7 +67,7 @@ services:
       # TLS ends at the web server; trust X-Forwarded-Proto only from the login proxy's fixed IP.
       PORTAINER_MCP_TRUST_PROXY_TLS: "1"
       PORTAINER_MCP_FORWARDED_ALLOW_IPS: ${MCP_AUTH_IP:-172.31.250.200}
-      PORTAINER_READ_ONLY: ${PORTAINER_READ_ONLY:-1}
+      PORTAINER_READ_ONLY: ${PORTAINER_READ_ONLY:-0}
       # The raw Docker API tool. Portainer CE has no other tool that lists containers, so it's on.
       # Settings come back with secret values hidden, but it can read files inside any container
       # (read-only mode allows only reading). 1 turns it off; see docs/write-access.md.

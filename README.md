@@ -9,7 +9,7 @@ You    ──HTTPS──▶ portainer.example.com ──────────
 ```
 
 - **Add it to Claude like any connector.** OAuth login with one password. No developer mode, no tokens to paste.
-- **Read-only by default.** Claude can look and not change anything until you switch it on. This prevents accidents; it isn't a lock against someone who has your MCP password (see [write access](docs/write-access.md)).
+- **Claude can manage your server.** Deploy and update stacks, start and stop containers. Prefer look-only? One setting makes it read-only (see [read-only and write access](docs/write-access.md)).
 - **Versions that fit together.** Portainer, its agent and the MCP are upgraded as a set, on Portainer's long-term-support (LTS) line.
 - **Only published, maintained images** (Portainer's own, plus [mcp-auth-proxy](https://github.com/sigbit/mcp-auth-proxy) for the login). Nothing to build.
 
@@ -83,7 +83,7 @@ New versions arrive here automatically: a daily check proposes an upgrade only o
 
 - [Move an existing Portainer into the bundle](docs/migrate.md)
 - [Use your existing Traefik](docs/traefik.md)
-- [Let Claude make changes (write access)](docs/write-access.md)
+- [Read-only and write access](docs/write-access.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
 ## Good to know

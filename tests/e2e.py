@@ -201,8 +201,10 @@ def main():
         s, _, msg = mcp_call(c, mbase, token, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, session)
         names = [t["name"] for t in (msg or {}).get("result", {}).get("tools", [])]
         check("MCP lists tools", len(names) > 0, f"status {s}")
-        ro = os.environ.get("E2E_EXPECT_READ_ONLY", "1") == "1"
+        ro = os.environ.get("E2E_EXPECT_READ_ONLY", "0") == "1"
         writes = [n for n in names if any(w in n for w in WRITE_WORDS)]
+        if not ro:
+            check("Write access: write tools offered by default", bool(writes), f"{len(names)} tools, none for writing")
         if ro:
             check("Read-only: no write tools offered", not writes, f"write tools: {writes[:5]}")
 
