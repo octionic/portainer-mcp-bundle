@@ -1,0 +1,21 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# CADDY_TLS=acme (default) gets real Let's Encrypt certificates.
+# CADDY_TLS=internal uses Caddy's own test certificates (local testing only).
+(tls_acme) {
+}
+(tls_internal) {
+	tls internal
+}
+
+{$PORTAINER_DOMAIN} {
+	import tls_{$CADDY_TLS}
+	reverse_proxy portainer:9000
+}
+
+{$MCP_DOMAIN} {
+	import tls_{$CADDY_TLS}
+	reverse_proxy mcp-auth:80
+}

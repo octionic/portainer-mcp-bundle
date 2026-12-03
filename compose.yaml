@@ -1,0 +1,112 @@
+# Core of the bundle: Portainer, its agent, the Portainer MCP and the OAuth login proxy.
+# The web server (Caddy or Traefik) comes from an overlay file chosen by COMPOSE_FILE in .env.
+# Nothing here publishes a host port.
+
+name: ${COMPOSE_PROJECT_NAME:-portainer-mcp-bundle}
+
+services:
+  portainer:
+    image: portainer/portainer-ce:${PORTAINER_VERSION:-2.45.4}-alpine
+    restart: unless-stopped
+    # -H registers the agent as the first environment on a fresh install.
+    # The admin password file is only used when Portainer's database is new.
+    command: -H tcp://agent:9001 --tlsskipverify --admin-password-file /run/secrets/admin_password
+    secrets: [admin_password]
+    volumes:
+      - ${DATA_DIR:-./data}/portainer:/data
+    depends_on: [agent]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/api/system/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks: [bundle]
+
+  agent:
+    image: portainer/agent:${PORTAINER_VERSION:-2.45.4}
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+    networks: [bundle]
+
+  # One-shot: creates the Portainer API key the MCP uses, once. Re-runs are a no-op.
+  setup:
+    image: curlimages/curl:${CURL_VERSION:-8.22.0}
+    restart: "no"
+    user: "0:0"   # writes the key file into the root-owned data folder
+    entrypoint: ["/bin/sh", "/bundle/init.sh"]
+    environment:
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+    secrets: [admin_password]
+    volumes:
+      - ./setup/init.sh:/bundle/init.sh:ro
+      - ${DATA_DIR:-./data}/setup:/out
+    depends_on:
+      portainer:
+        condition: service_healthy
+    networks: [bundle]
+
+  portainer-mcp:
+    image: portainer/portainer-mcp:${MCP_VERSION:-2.45}
+    restart: unless-stopped
+    environment:
+      PORTAINER_URL: http://portainer:9000
+      # Shared gate secret; only the login proxy knows it and adds it to every request.
+      PORTAINER_MCP_AUTH_TOKEN: ${MCP_GATE_TOKEN:?set MCP_GATE_TOKEN in .env}
+      PORTAINER_MCP_ALLOWED_HOSTS: ${MCP_DOMAIN},portainer-mcp:17717,portainer-mcp
+      # TLS ends at the web server; trust X-Forwarded-Proto only from the login proxy's fixed IP.
+      PORTAINER_MCP_TRUST_PROXY_TLS: "1"
+      PORTAINER_MCP_FORWARDED_ALLOW_IPS: ${MCP_AUTH_IP:-172.31.250.200}
+      PORTAINER_READ_ONLY: ${PORTAINER_READ_ONLY:-1}
+    depends_on:
+      portainer:
+        condition: service_healthy
+    networks: [bundle]
+
+  mcp-auth:
+    image: ghcr.io/sigbit/mcp-auth-proxy:${MCP_AUTH_VERSION:-2.11.1}
+    restart: unless-stopped
+    # The wrapper reads the API key written by `setup` and passes it on as a header.
+    entrypoint: ["/bin/sh", "/bundle/proxy-entrypoint.sh"]
+    command: ["http://portainer-mcp:17717"]
+    environment:
+      EXTERNAL_URL: https://${MCP_DOMAIN:?set MCP_DOMAIN in .env}
+      NO_AUTO_TLS: "true"
+      LISTEN: ":80"
+      DATA_PATH: /data
+      PASSWORD: ${MCP_PASSWORD:?set MCP_PASSWORD in .env}
+      PROXY_BEARER_TOKEN: ${MCP_GATE_TOKEN}
+      TRUSTED_PROXIES: ${BUNDLE_SUBNET:-172.31.250.0/24}
+      CONSENT_TITLE: Portainer MCP
+      CONSENT_DESCRIPTION: Allow this app to use the Portainer MCP server.
+    volumes:
+      - ./setup/proxy-entrypoint.sh:/bundle/proxy-entrypoint.sh:ro
+      - ${DATA_DIR:-./data}/setup:/bundle-setup:ro
+      - ${DATA_DIR:-./data}/mcp-auth:/data
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      portainer-mcp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+      bundle:
+        ipv4_address: ${MCP_AUTH_IP:-172.31.250.200}
+
+secrets:
+  admin_password:
+    environment: ADMIN_PASSWORD
+
+networks:
+  bundle:
+    ipam:
+      config:
+        - subnet: ${BUNDLE_SUBNET:-172.31.250.0/24}
+          # Dynamic addresses stay in the lower half so the fixed proxy IP never collides.
+          ip_range: ${BUNDLE_IP_RANGE:-172.31.250.0/25}

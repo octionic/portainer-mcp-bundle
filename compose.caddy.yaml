@@ -1,0 +1,19 @@
+# Web server option 1: Caddy, included. Publishes 80/443 and gets certificates automatically.
+
+services:
+  caddy:
+    image: caddy:${CADDY_VERSION:-2.11.9}-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PORTAINER_DOMAIN: ${PORTAINER_DOMAIN:?set PORTAINER_DOMAIN in .env}
+      MCP_DOMAIN: ${MCP_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      CADDY_TLS: ${CADDY_TLS:-acme}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-./data}/caddy:/data
+    depends_on: [portainer, mcp-auth]
+    networks: [bundle]
