@@ -227,16 +227,19 @@ def main():
                 break
         check("MCP queries Docker live through the agent", "portainer/agent" in json.dumps(m), json.dumps(m)[:300])
 
-        def proxy(method, path, i):
+        def proxy(method, path, i, select=None):
             m = None
+            args = {"environment_id": env_id, "path": path, "method": method}
+            if select:  # big hosts exceed the MCP's response cap; ask only for what's needed
+                args["select"] = select
             for k in range(2):  # guidance gate may answer the first call
                 _, _, m = mcp_call(c, mbase, token, {"jsonrpc": "2.0", "id": i + k, "method": "tools/call", "params": {
-                    "name": "docker_proxy", "arguments": {"environment_id": env_id, "path": path, "method": method}}}, session)
+                    "name": "docker_proxy", "arguments": args}}, session)
                 if "guid" not in json.dumps(m).lower()[:300]:
                     break
             return ((m or {}).get("result") or {}).get("content", [{}])[0].get("text", "")
 
-        listing = proxy("GET", "/containers/json", 40)
+        listing = proxy("GET", "/containers/json", 40, "[].{Id:Id,Names:Names,Image:Image}")
         check("MCP lists the Docker containers", "portainer/agent" in listing, listing[:300])
         auth_id = ""
         try:
