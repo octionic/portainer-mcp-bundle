@@ -26,6 +26,9 @@ services:
 
   agent:
     image: portainer/agent:${PORTAINER_VERSION:-2.45.4}
+    # A unique name: Portainer finds its agent by it. Docker allows each name once per server,
+    # unlike the alias "agent" that any container on a shared network can have.
+    container_name: ${AGENT_NAME:-portainer-mcp-bundle-agent}
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -42,6 +45,7 @@ services:
     entrypoint: ["/bin/sh", "/bundle/init.sh"]
     environment:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      AGENT_NAME: ${AGENT_NAME:-portainer-mcp-bundle-agent}
       AGENT_IP: ${AGENT_IP:-172.31.250.202}
     secrets: [admin_password]
     volumes:

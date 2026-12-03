@@ -25,11 +25,11 @@ python3 -I tests/e2e.py $ENVF > tests/.run/recovery1.out 2>&1 && pass "deleted A
 
 # 2. agent environment deleted
 J=$(jwt)
-for id in $(curl -ks "$P/api/endpoints" -H "Authorization: Bearer $J" | tr '{' '\n' | grep -E '"URL":"tcp://(agent|172\.31\.250\.202):9001"' | sed -n 's/.*"Id":\([0-9]*\).*/\1/p'); do
+for id in $(curl -ks "$P/api/endpoints" -H "Authorization: Bearer $J" | tr '{' '\n' | grep -E '"URL":"tcp://(agent|172\.31\.250\.202|mcpbundle-local-agent):9001"' | sed -n 's/.*"Id":\([0-9]*\).*/\1/p'); do
   curl -ks -X DELETE "$P/api/endpoints/$id" -H "Authorization: Bearer $J" >/dev/null
 done
 docker compose --env-file $ENVF up -d >/dev/null 2>&1; sleep 10
-n=$(curl -ks "$P/api/endpoints" -H "Authorization: Bearer $(jwt)" | grep -oE '"URL":"tcp://(agent|172\.31\.250\.202):9001"' | wc -l | tr -d ' ')
+n=$(curl -ks "$P/api/endpoints" -H "Authorization: Bearer $(jwt)" | grep -oE '"URL":"tcp://(agent|172\.31\.250\.202|mcpbundle-local-agent):9001"' | wc -l | tr -d ' ')
 [ "$n" = 1 ] && pass "deleted agent environment: re-added by setup" || fail "deleted agent environment: $n environments point at the agent"
 
 echo; [ $fails = 0 ] && echo "recovery: all checks passed" || echo "recovery: $fails failed"

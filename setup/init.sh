@@ -1,13 +1,15 @@
 #!/bin/sh
 # One-shot setup, safe to run any number of times:
-#   - makes sure Portainer has an environment for the bundle's agent (tcp://AGENT_IP:9001)
+#   - makes sure Portainer has an environment for the bundle's agent (tcp://AGENT_NAME:9001)
 #   - makes sure /out/api-key holds a valid Portainer API key for the MCP (kept if still valid)
 set -eu
 
 API=http://portainer:9000/api
 KEY_FILE=/out/api-key
 DESC=portainer-mcp-bundle
-AGENT_URL=tcp://${AGENT_IP}:9001
+AGENT_URL=tcp://${AGENT_NAME}:9001
+# Addresses that also reach this bundle's agent (older setups, migrations): no duplicate for these.
+KNOWN_URLS="$AGENT_URL tcp://${AGENT_IP}:9001 tcp://agent:9001"
 PASSWORD=$(cat /run/secrets/admin_password)
 [ -n "$PASSWORD" ] || { echo "setup: ADMIN_PASSWORD is empty - set it in .env" >&2; exit 1; }
 
@@ -65,8 +67,14 @@ else
 fi
 
 # The agent environment (fresh install, migrated Portainer, or deleted by hand).
-# A migrated environment may still say tcp://agent:9001, which reaches the same agent.
-if ! call GET /endpoints '' "$AUTH" | grep -q -e "\"URL\":\"$AGENT_URL\"" -e '"URL":"tcp://agent:9001"'; then
+has_agent_env() {
+  ENDPOINTS=$(call GET /endpoints '' "$AUTH")
+  for u in $KNOWN_URLS; do
+    printf '%s' "$ENDPOINTS" | grep -q "\"URL\":\"$u\"" && return 0
+  done
+  return 1
+}
+if ! has_agent_env; then
   # Our own environment from an earlier run, with an old address (AGENT_IP changed): repoint it.
   OWN_ID=$(call GET /endpoints '' "$AUTH" | tr '{' '\n' | grep '"Name":"bundle-agent"' | sed -n 's/.*"Id":\([0-9]*\).*/\1/p' | head -n1)
   if [ -n "$OWN_ID" ]; then
@@ -75,7 +83,7 @@ if ! call GET /endpoints '' "$AUTH" | grep -q -e "\"URL\":\"$AGENT_URL\"" -e '"U
     echo "setup: pointed the 'bundle-agent' environment at $AGENT_URL"
   fi
 fi
-if ! call GET /endpoints '' "$AUTH" | grep -q -e "\"URL\":\"$AGENT_URL\"" -e '"URL":"tcp://agent:9001"'; then
+if ! has_agent_env; then
   # Portainer checks the agent when adding it; the agent may still be starting.
   for i in $(seq 1 30); do
     if curl -fsS -o /dev/null -X POST -H "$AUTH" "$API/endpoints" \

@@ -29,7 +29,10 @@ rm -f "$T2"
 echo "$labels" | grep -q 'portainer.entrypoints": "secure8443"' && echo "$labels" | grep -q 'mcp.entrypoints": "https"' \
   && echo "PASS  Portainer router can use its own entrypoint" || { echo "FAIL  Portainer entrypoint not separately settable"; fails=$((fails+1)); }
 
+# Portainer must reach its agent by its unique container name, not the shared alias "agent".
+echo "$cfg" | python3 -I -c "import sys,json; c=json.load(sys.stdin); n=c['services']['agent'].get('container_name',''); e=c['services']['setup']['environment'].get('AGENT_NAME',''); sys.exit(0 if n and n==e and n!='agent' else 1)" \
+  && echo "PASS  agent has a unique container name that setup uses" || { echo "FAIL  agent has no unique name for setup"; fails=$((fails+1)); }
 # Portainer must reach its agent by fixed address: on a shared network another 'agent' may exist.
 echo "$cfg" | python3 -I -c "import sys,json,re; c=json.load(sys.stdin); ip=c['services']['setup']['environment'].get('AGENT_IP',''); cmd=' '.join(c['services']['portainer'].get('command',[])); sys.exit(0 if re.fullmatch(r'\d+\.\d+\.\d+\.\d+', ip) and 'tcp://agent' not in cmd else 1)" \
-  && echo "PASS  Portainer targets the agent by fixed IP" || { echo "FAIL  Portainer targets the agent by name"; fails=$((fails+1)); }
+  && echo "PASS  Portainer is not pointed at the shared alias "agent"" || { echo "FAIL  Portainer is pointed at the shared alias "agent""; fails=$((fails+1)); }
 exit $fails
