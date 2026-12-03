@@ -33,7 +33,7 @@ services:
 
   # One-shot: creates the Portainer API key the MCP uses, once. Re-runs are a no-op.
   setup:
-    image: curlimages/curl:${CURL_VERSION:-8.22.0}
+    image: curlimages/curl:8.22.0
     restart: "no"
     user: "0:0"   # writes the key file into the root-owned data folder
     entrypoint: ["/bin/sh", "/bundle/init.sh"]
@@ -66,7 +66,7 @@ services:
     networks: [bundle]
 
   mcp-auth:
-    image: ghcr.io/sigbit/mcp-auth-proxy:${MCP_AUTH_VERSION:-2.11.1}
+    image: ghcr.io/sigbit/mcp-auth-proxy:2.11.1
     restart: unless-stopped
     # The wrapper reads the API key written by `setup` and passes it on as a header.
     entrypoint: ["/bin/sh", "/bundle/proxy-entrypoint.sh"]

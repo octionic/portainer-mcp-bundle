@@ -1,0 +1,44 @@
+{
+ "results": [
+  {
+   "name": "2.47.0",
+   "images": [
+    {
+     "architecture": "amd64",
+     "os": "linux",
+     "digest": "sha256:d47"
+    }
+   ]
+  },
+  {
+   "name": "2.46.2",
+   "images": [
+    {
+     "architecture": "amd64",
+     "os": "linux",
+     "digest": "sha256:d46"
+    }
+   ]
+  },
+  {
+   "name": "2.46.2-alpine",
+   "images": [
+    {
+     "architecture": "amd64",
+     "os": "linux",
+     "digest": "sha256:a46"
+    }
+   ]
+  },
+  {
+   "name": "2.45.4",
+   "images": [
+    {
+     "architecture": "amd64",
+     "os": "linux",
+     "digest": "sha256:d45"
+    }
+   ]
+  }
+ ]
+}

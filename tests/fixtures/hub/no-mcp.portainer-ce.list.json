@@ -1,0 +1,14 @@
+{
+ "results": [
+  {
+   "name": "2.46.2",
+   "images": [
+    {
+     "architecture": "amd64",
+     "os": "linux",
+     "digest": "sha256:d46"
+    }
+   ]
+  }
+ ]
+}

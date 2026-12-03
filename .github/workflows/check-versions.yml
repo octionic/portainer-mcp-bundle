@@ -1,0 +1,48 @@
+# Daily: if Portainer has a new LTS version AND a matching Portainer MCP exists,
+# open a pull request that moves Portainer, agent and MCP together.
+name: Check Portainer LTS
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Docker Hub
+        id: check
+        run: |
+          set +e
+          out=$(python3 -I scripts/check_versions.py --compose compose.yaml --apply)
+          rc=$?
+          echo "$out"
+          echo "summary=$out" >> "$GITHUB_OUTPUT"
+          echo "version=$(echo "$out" | sed -n 's/.*PORTAINER=\([^ ]*\).*/\1/p')" >> "$GITHUB_OUTPUT"
+          # 2 = new LTS without a matching MCP yet: wait, not an error.
+          [ $rc = 1 ] && exit 1 || exit 0
+
+      - name: Run the version checker's own tests
+        run: tests/check_versions_test.sh
+
+      - name: Open pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: upgrade/portainer-lts
+          commit-message: "Upgrade Portainer, agent and MCP to ${{ steps.check.outputs.version }} (LTS)"
+          title: "Upgrade Portainer to ${{ steps.check.outputs.version }} (LTS)"
+          body: |
+            `${{ steps.check.outputs.summary }}`
+
+            Portainer, the agent and the Portainer MCP move together; a matching MCP release exists.
+
+            After merging, users run `./upgrade.sh`. It backs up Portainer's data first,
+            because a Portainer upgrade changes its database and can't be undone.
+          delete-branch: true

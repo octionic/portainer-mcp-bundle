@@ -1,0 +1,9 @@
+{
+ "images": [
+  {
+   "architecture": "amd64",
+   "os": "linux",
+   "digest": "sha256:d46"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+# Updates for the images that don't have to match Portainer's version
+# (Caddy, Traefik, the login proxy, curl) and for the GitHub Actions used here.
+# Portainer, agent and MCP are handled by .github/workflows/check-versions.yml instead.
+version: 2
+updates:
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "portainer/*"
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
