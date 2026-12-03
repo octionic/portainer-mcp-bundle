@@ -1,0 +1,38 @@
+# Web server options 2 and 3: Traefik. Adds router labels to Portainer and the login proxy
+# and attaches them to Traefik's network.
+#   - With compose.traefik-bundled.yaml: the bundle brings its own Traefik.
+#   - Alone: your existing Traefik picks them up (set PROXY_NETWORK, TRAEFIK_ENTRYPOINT and
+#     TRAEFIK_CERTRESOLVER in .env to match it; see docs/traefik.md).
+
+services:
+  portainer:
+    networks: [bundle, proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK:-traefik-proxy}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.rule=Host(`${PORTAINER_DOMAIN:?set PORTAINER_DOMAIN in .env}`)
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.tls=true
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.service=${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer
+      - traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.loadbalancer.server.port=9000
+
+  mcp-auth:
+    networks:
+      bundle:
+        ipv4_address: ${MCP_AUTH_IP:-172.31.250.200}
+      proxy: {}
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${PROXY_NETWORK:-traefik-proxy}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-mcp.rule=Host(`${MCP_DOMAIN}`)
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-mcp.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-mcp.tls=true
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-mcp.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-mcp.service=${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-mcp
+      - traefik.http.services.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-mcp.loadbalancer.server.port=80
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-traefik-proxy}
+    external: true

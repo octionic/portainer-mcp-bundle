@@ -27,4 +27,4 @@ python3 -I tests/e2e.py "$ENV_FILE"
 echo "== restart all"; dc restart >/dev/null 2>&1; wait_healthy
 python3 -I tests/e2e.py "$ENV_FILE"
 
-echo "== migration"; tests/migration.sh
+if [ "$ENV_FILE" = tests/env.local ]; then echo "== migration"; tests/migration.sh; fi

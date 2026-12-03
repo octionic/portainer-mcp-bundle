@@ -78,7 +78,10 @@ services:
       DATA_PATH: /data
       PASSWORD: ${MCP_PASSWORD:?set MCP_PASSWORD in .env}
       PROXY_BEARER_TOKEN: ${MCP_GATE_TOKEN}
-      TRUSTED_PROXIES: ${BUNDLE_SUBNET:-172.31.250.0/24}
+      # Whose X-Forwarded-* headers to trust: the web server reaches this container over the
+      # bundle network (Caddy) or the Traefik network, whose address range isn't known in advance.
+      # Login is enforced by the OAuth token regardless; this only affects scheme/client-IP.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
       CONSENT_TITLE: Portainer MCP
       CONSENT_DESCRIPTION: Allow this app to use the Portainer MCP server.
     volumes:

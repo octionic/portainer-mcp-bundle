@@ -231,16 +231,16 @@ def main():
             check("Read-only: docker_proxy refuses a write", "ApiVersion" not in out and '"Id"' not in out
                   and ("read" in out.lower() or "isError\": true" in out or "not allowed" in out.lower()), out[:300])
 
-        prev = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".run", "token")
-        if os.path.exists(prev):
-            with open(prev) as f:
-                old_token = f.read().strip()
+        prev = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".run", "token-" + env.get("COMPOSE_PROJECT_NAME", "default"))
+        old_token = open(prev).read().strip() if os.path.exists(prev) else ""
+        if old_token:
             s, _, _ = mcp_call(c, mbase, old_token, {"jsonrpc": "2.0", "id": 30, "method": "initialize", "params": {
                 "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "1"}}})
             check("Token issued by the previous run still works (Claude stays connected)", s == 200, f"status {s}")
-        os.makedirs(os.path.dirname(prev), exist_ok=True)
-        with open(prev, "w") as f:
-            f.write(token or "")
+        if token:
+            os.makedirs(os.path.dirname(prev), exist_ok=True)
+            with open(prev, "w") as f:
+                f.write(token)
 
         s, _, t = c.req("POST", f"{pbase}/api/auth", json.dumps({"username": "admin", "password": env["ADMIN_PASSWORD"]}),
                         {"Content-Type": "application/json"})
