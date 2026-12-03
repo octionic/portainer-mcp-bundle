@@ -39,6 +39,8 @@ services:
     entrypoint: ["/bin/sh", "/bundle/init.sh"]
     environment:
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      # Not used by the script (it reads the secret); makes an empty password stop startup early.
+      REQUIRE_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
     secrets: [admin_password]
     volumes:
       - ./setup/init.sh:/bundle/init.sh:ro
