@@ -17,7 +17,11 @@ wait_healthy() {
       return 0
     fi
   done
-  echo "Bundle did not become healthy:"; dc ps; return 1
+  echo "Bundle did not become healthy:"; dc ps
+  for svc in $(dc ps -a --format '{{.Service}} {{.State}} {{.Health}}' | awk '$2!="running" || ($3!="" && $3!="healthy") {print $1}'); do
+    echo "--- logs: $svc"; dc logs --no-color --tail 30 "$svc" 2>&1 | cut -c1-400
+  done
+  return 1
 }
 
 echo "== first start"; dc up -d --wait --wait-timeout 180 >/dev/null 2>&1 || true; wait_healthy

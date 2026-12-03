@@ -18,7 +18,7 @@ docker compose logs setup    # should end with "created API key" or "nothing to 
 | Login page says "Invalid password" | Wrong `MCP_PASSWORD` | It's the value in `.env`, not the Portainer password |
 | Claude connected but every tool fails | MCP can't reach Portainer | `docker compose logs portainer-mcp`; restart with `docker compose up -d` |
 | Portainer shows the environment as "down" right after a restart | Portainer's status refreshes every few minutes | Wait ~5 minutes. Claude can already use it |
-| "Pool overlaps with other one on this network" | `172.31.250.0/24` is in use on your server | Set `BUNDLE_SUBNET`, `BUNDLE_IP_RANGE`, `MCP_AUTH_IP`, `MCP_IP` in `.env` |
+| "Pool overlaps with other one on this network" | `172.31.250.0/24` is in use on your server | Set `BUNDLE_SUBNET`, `BUNDLE_IP_RANGE`, `MCP_AUTH_IP`, `MCP_IP`, `AGENT_IP` in `.env` |
 | Ports 80/443 "already allocated" | Another web server runs on this machine | Use your existing Traefik ([traefik.md](traefik.md)) or stop the other server |
 
 Still stuck? Open an issue with the output of `docker compose ps` and `docker compose logs --tail 50` (remove secrets first).

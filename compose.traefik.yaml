@@ -11,7 +11,7 @@ services:
       - traefik.enable=true
       - traefik.docker.network=${PROXY_NETWORK:-traefik-proxy}
       - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.rule=Host(`${PORTAINER_DOMAIN:?set PORTAINER_DOMAIN in .env}`)
-      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.entrypoints=${TRAEFIK_PORTAINER_ENTRYPOINT:-${TRAEFIK_ENTRYPOINT:-websecure}}
       - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.tls=true
       - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
       - traefik.http.routers.${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer.service=${TRAEFIK_ROUTER_PREFIX:-mcpbundle}-portainer

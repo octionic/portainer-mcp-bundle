@@ -1,8 +1,9 @@
 #!/bin/sh
 # Upgrades the bundle to the versions pinned in the latest repository version.
-#   1. backs up Portainer's data (Portainer upgrades change its database and can't be undone)
-#   2. git pull
-#   3. pulls the new images and restarts
+#   1. git pull
+#   2. pulls the new images (Portainer keeps running; a network problem changes nothing)
+#   3. backs up Portainer's data (Portainer upgrades change its database and can't be undone)
+#   4. restarts with the new images
 # Usage: ./upgrade.sh [--env-file FILE] [--no-pull]
 set -eu
 cd "$(dirname "$0")"
@@ -27,6 +28,9 @@ if [ $PULL = 1 ]; then
   git pull --ff-only
 fi
 
+echo "== Pulling the new images (Portainer keeps running meanwhile)"
+dc pull --quiet
+
 echo "== Backing up Portainer data to $BACKUPS/portainer-$STAMP.tar.gz"
 dc stop portainer >/dev/null
 # From here on, any failure must not leave Portainer stopped.
@@ -37,8 +41,7 @@ docker run --rm --user 0:0 -v "$PARENT:/parent" --entrypoint sh \
   "$(dc config --images | grep curlimages/curl | head -1)" \
   -c "mkdir -p /parent/backups && tar -czf /parent/backups/portainer-$STAMP.tar.gz -C /parent/portainer ."
 
-echo "== Pulling images and restarting"
-dc pull --quiet
+echo "== Restarting with the new images"
 dc up -d --wait --wait-timeout 300
 trap - EXIT
 echo "== Done. Backup: $BACKUPS/portainer-$STAMP.tar.gz"

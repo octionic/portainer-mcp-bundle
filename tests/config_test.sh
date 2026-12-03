@@ -21,4 +21,15 @@ echo "$cfg" | python3 -I -c "import sys,json; c=json.load(sys.stdin); pw=sys.arg
 # The login proxy must reach the MCP by fixed address, not by a name another network could answer.
 echo "$cfg" | python3 -I -c "import sys,json,re; c=json.load(sys.stdin); cmd=' '.join(c['services']['mcp-auth'].get('command',[])); sys.exit(0 if re.search(r'http://\d+\.\d+\.\d+\.\d+:17717', cmd) else 1)" \
   && echo "PASS  login proxy targets the MCP by fixed IP" || { echo "FAIL  login proxy targets the MCP by name"; fails=$((fails+1)); }
+
+# Portainer may use its own Traefik entrypoint (e.g. a :8443 one) while the MCP stays on HTTPS.
+T2=$(mktemp); cp tests/env.traefik-existing "$T2"; echo TRAEFIK_PORTAINER_ENTRYPOINT=secure8443 >> "$T2"
+labels=$(docker compose --env-file "$T2" config --format json | python3 -I -c "import sys,json; c=json.load(sys.stdin); print(json.dumps(c['services']['portainer'].get('labels',{})), json.dumps(c['services']['mcp-auth'].get('labels',{})))")
+rm -f "$T2"
+echo "$labels" | grep -q 'portainer.entrypoints": "secure8443"' && echo "$labels" | grep -q 'mcp.entrypoints": "https"' \
+  && echo "PASS  Portainer router can use its own entrypoint" || { echo "FAIL  Portainer entrypoint not separately settable"; fails=$((fails+1)); }
+
+# Portainer must reach its agent by fixed address: on a shared network another 'agent' may exist.
+echo "$cfg" | python3 -I -c "import sys,json,re; c=json.load(sys.stdin); cmd=' '.join(c['services']['portainer'].get('command',[])); sys.exit(0 if re.search(r'tcp://\d+\.\d+\.\d+\.\d+:9001', cmd) else 1)" \
+  && echo "PASS  Portainer targets the agent by fixed IP" || { echo "FAIL  Portainer targets the agent by name"; fails=$((fails+1)); }
 exit $fails

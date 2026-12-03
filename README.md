@@ -24,7 +24,7 @@ You    ──HTTPS──▶ portainer.example.com ──────────
 **1. Get the files**
 
 ```sh
-git clone https://github.com/octionicsolutions/portainer-mcp-bundle.git
+git clone https://github.com/octionic/portainer-mcp-bundle.git
 cd portainer-mcp-bundle
 cp .env.example .env
 ```

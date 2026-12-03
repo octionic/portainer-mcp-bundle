@@ -1,13 +1,13 @@
 #!/bin/sh
 # One-shot setup, safe to run any number of times:
-#   - makes sure Portainer has an environment for the bundle's agent (tcp://agent:9001)
+#   - makes sure Portainer has an environment for the bundle's agent (tcp://AGENT_IP:9001)
 #   - makes sure /out/api-key holds a valid Portainer API key for the MCP (kept if still valid)
 set -eu
 
 API=http://portainer:9000/api
 KEY_FILE=/out/api-key
 DESC=portainer-mcp-bundle
-AGENT_URL=tcp://agent:9001
+AGENT_URL=tcp://${AGENT_IP}:9001
 PASSWORD=$(cat /run/secrets/admin_password)
 [ -n "$PASSWORD" ] || { echo "setup: ADMIN_PASSWORD is empty - set it in .env" >&2; exit 1; }
 
@@ -66,7 +66,8 @@ fi
 
 # The agent environment: a fresh install gets it from Portainer's -H flag; a migrated
 # Portainer (or one where it was deleted) gets it here.
-if ! call GET /endpoints '' "$AUTH" | grep -q "\"URL\":\"$AGENT_URL\""; then
+# A migrated environment may still say tcp://agent:9001, which reaches the same agent.
+if ! call GET /endpoints '' "$AUTH" | grep -q -e "\"URL\":\"$AGENT_URL\"" -e '"URL":"tcp://agent:9001"'; then
   curl -fsS -o /dev/null -X POST -H "$AUTH" "$API/endpoints" \
     -F Name=bundle-agent -F EndpointCreationType=2 -F URL="$AGENT_URL" -F GroupID=1 \
     -F TLS=true -F TLSSkipVerify=true -F TLSSkipClientVerify=true \
