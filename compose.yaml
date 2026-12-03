@@ -39,7 +39,7 @@ services:
 
   # One-shot: creates the Portainer API key the MCP uses, once. Re-runs are a no-op.
   setup:
-    image: curlimages/curl:8.22.0
+    image: curlimages/curl:8.23.0
     restart: "no"
     user: "0:0"   # writes the key file into the root-owned data folder
     entrypoint: ["/bin/sh", "/bundle/init.sh"]
