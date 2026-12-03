@@ -33,7 +33,7 @@ jobs:
         run: tests/check_versions_test.sh
 
       - name: Open pull request
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: upgrade/portainer-lts
           commit-message: "Upgrade Portainer, agent and MCP to ${{ steps.check.outputs.version }} (LTS)"
