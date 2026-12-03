@@ -7,11 +7,14 @@ whoever has `MCP_PASSWORD` can read a lot about your server, and Portainer's adm
 (reachable at your Portainer address) can change everything. Protect both passwords like a
 root password.
 
-The raw Docker API tool (`docker_proxy`) is **off** by default (`PORTAINER_NO_PROXY=1`): even
-read-only, it can read every container's files and settings, including the secrets of your
-other apps. Turn it on only if you need it, with `PORTAINER_NO_PROXY=0`.
+Claude lists and inspects containers through the raw Docker API tool (`docker_proxy`); Portainer CE
+has no other tool for that, so it is **on**. Container settings come back with secret values
+hidden (`[REDACTED]`), and in read-only mode it can only read. But reading includes **files inside
+any container**: config files of your other apps, and the bundle's own Portainer API key, which
+gives admin access. If that's too much for you, set `PORTAINER_NO_PROXY=1`; Claude then can't list
+containers, only stacks, images and environments.
 
-By default the MCP is **read-only**. Claude gets about 120 tools that can look at your environments, containers, stacks, images and logs (container settings with their values hidden), and none that change anything.
+By default the MCP is **read-only**. Claude gets about 120 tools that can look at your environments, containers, stacks, images and logs (container settings with their values hidden), and none that change anything. A raw Docker request other than GET is refused.
 
 With write access Claude gets about 240 tools, including creating, updating and **deleting** stacks, containers and environments. Everything Claude does then happens with Portainer **admin** rights, because the bundle connects the MCP as the admin user.
 

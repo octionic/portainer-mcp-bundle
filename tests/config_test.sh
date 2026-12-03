@@ -30,6 +30,6 @@ echo "$labels" | grep -q 'portainer.entrypoints": "secure8443"' && echo "$labels
   && echo "PASS  Portainer router can use its own entrypoint" || { echo "FAIL  Portainer entrypoint not separately settable"; fails=$((fails+1)); }
 
 # Portainer must reach its agent by fixed address: on a shared network another 'agent' may exist.
-echo "$cfg" | python3 -I -c "import sys,json,re; c=json.load(sys.stdin); cmd=' '.join(c['services']['portainer'].get('command',[])); sys.exit(0 if re.search(r'tcp://\d+\.\d+\.\d+\.\d+:9001', cmd) else 1)" \
+echo "$cfg" | python3 -I -c "import sys,json,re; c=json.load(sys.stdin); ip=c['services']['setup']['environment'].get('AGENT_IP',''); cmd=' '.join(c['services']['portainer'].get('command',[])); sys.exit(0 if re.fullmatch(r'\d+\.\d+\.\d+\.\d+', ip) and 'tcp://agent' not in cmd else 1)" \
   && echo "PASS  Portainer targets the agent by fixed IP" || { echo "FAIL  Portainer targets the agent by name"; fails=$((fails+1)); }
 exit $fails

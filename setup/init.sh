@@ -64,13 +64,26 @@ else
   echo "setup: created API key for the MCP"
 fi
 
-# The agent environment: a fresh install gets it from Portainer's -H flag; a migrated
-# Portainer (or one where it was deleted) gets it here.
+# The agent environment (fresh install, migrated Portainer, or deleted by hand).
 # A migrated environment may still say tcp://agent:9001, which reaches the same agent.
 if ! call GET /endpoints '' "$AUTH" | grep -q -e "\"URL\":\"$AGENT_URL\"" -e '"URL":"tcp://agent:9001"'; then
-  curl -fsS -o /dev/null -X POST -H "$AUTH" "$API/endpoints" \
-    -F Name=bundle-agent -F EndpointCreationType=2 -F URL="$AGENT_URL" -F GroupID=1 \
-    -F TLS=true -F TLSSkipVerify=true -F TLSSkipClientVerify=true \
-    || fail "could not add the agent environment ($AGENT_URL) to Portainer"
-  echo "setup: added the agent environment 'bundle-agent'"
+  # Our own environment from an earlier run, with an old address (AGENT_IP changed): repoint it.
+  OWN_ID=$(call GET /endpoints '' "$AUTH" | tr '{' '\n' | grep '"Name":"bundle-agent"' | sed -n 's/.*"Id":\([0-9]*\).*/\1/p' | head -n1)
+  if [ -n "$OWN_ID" ]; then
+    call PUT "/endpoints/$OWN_ID" "{\"URL\":\"$AGENT_URL\"}" "$AUTH" >/dev/null
+    [ "$(status)" = 200 ] || fail "could not update the 'bundle-agent' environment to $AGENT_URL (HTTP $(status))"
+    echo "setup: pointed the 'bundle-agent' environment at $AGENT_URL"
+  fi
+fi
+if ! call GET /endpoints '' "$AUTH" | grep -q -e "\"URL\":\"$AGENT_URL\"" -e '"URL":"tcp://agent:9001"'; then
+  # Portainer checks the agent when adding it; the agent may still be starting.
+  for i in $(seq 1 30); do
+    if curl -fsS -o /dev/null -X POST -H "$AUTH" "$API/endpoints" \
+         -F Name=bundle-agent -F EndpointCreationType=2 -F URL="$AGENT_URL" -F GroupID=1 \
+         -F TLS=true -F TLSSkipVerify=true -F TLSSkipClientVerify=true 2>/dev/null; then
+      echo "setup: added the agent environment 'bundle-agent'"; break
+    fi
+    [ "$i" = 30 ] && fail "could not add the agent environment ($AGENT_URL) to Portainer - is the agent running? See: docker compose logs agent"
+    sleep 3
+  done
 fi

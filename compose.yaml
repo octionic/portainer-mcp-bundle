@@ -8,10 +8,10 @@ services:
   portainer:
     image: portainer/portainer-ce:${PORTAINER_VERSION:-2.45.4}-alpine
     restart: unless-stopped
-    # -H registers the agent as the first environment on a fresh install. By fixed address:
-    # on a shared Traefik network another container may also be called "agent".
+    # The agent environment is added by `setup`, not with -H: Portainer exits for good when -H
+    # can't reach an agent that is still starting.
     # The admin password file is only used when Portainer's database is new.
-    command: -H tcp://${AGENT_IP:-172.31.250.202}:9001 --tlsskipverify --admin-password-file /run/secrets/admin_password
+    command: --admin-password-file /run/secrets/admin_password
     secrets: [admin_password]
     volumes:
       - ${DATA_DIR:-./data}/portainer:/data
@@ -64,9 +64,10 @@ services:
       PORTAINER_MCP_TRUST_PROXY_TLS: "1"
       PORTAINER_MCP_FORWARDED_ALLOW_IPS: ${MCP_AUTH_IP:-172.31.250.200}
       PORTAINER_READ_ONLY: ${PORTAINER_READ_ONLY:-1}
-      # The raw Docker API tool can read any container's files and settings (secrets included),
-      # even in read-only mode. Off by default; see docs/write-access.md.
-      PORTAINER_NO_PROXY: ${PORTAINER_NO_PROXY:-1}
+      # The raw Docker API tool. Portainer CE has no other tool that lists containers, so it's on.
+      # Settings come back with secret values hidden, but it can read files inside any container
+      # (read-only mode allows only reading). 1 turns it off; see docs/write-access.md.
+      PORTAINER_NO_PROXY: ${PORTAINER_NO_PROXY:-0}
     depends_on:
       portainer:
         condition: service_healthy

@@ -226,8 +226,29 @@ def main():
             if "portainer/agent" in json.dumps(m):
                 break
         check("MCP queries Docker live through the agent", "portainer/agent" in json.dumps(m), json.dumps(m)[:300])
-        if ro and os.environ.get("E2E_EXPECT_NO_PROXY", "1") == "1":
-            check("Read-only: raw Docker API tool (docker_proxy) is off", "docker_proxy" not in names)
+
+        def proxy(method, path, i):
+            m = None
+            for k in range(2):  # guidance gate may answer the first call
+                _, _, m = mcp_call(c, mbase, token, {"jsonrpc": "2.0", "id": i + k, "method": "tools/call", "params": {
+                    "name": "docker_proxy", "arguments": {"environment_id": env_id, "path": path, "method": method}}}, session)
+                if "guid" not in json.dumps(m).lower()[:300]:
+                    break
+            return ((m or {}).get("result") or {}).get("content", [{}])[0].get("text", "")
+
+        listing = proxy("GET", "/containers/json", 40)
+        check("MCP lists the Docker containers", "portainer/agent" in listing, listing[:300])
+        auth_id = ""
+        try:
+            auth_id = [x["Id"] for x in json.loads(listing) if any("mcp-auth" in n for n in x.get("Names", []))][0]
+        except (ValueError, IndexError, KeyError, TypeError):
+            pass
+        inspect = proxy("GET", f"/containers/{auth_id}/json", 50)
+        check("Container settings come back with secret values hidden",
+              "PASSWORD=[REDACTED]" in inspect and env["MCP_PASSWORD"] not in inspect, inspect[:200])
+        if ro:
+            refused = proxy("POST", "/containers/create", 60)
+            check("Read-only: raw Docker API refuses a write", "read-only" in refused.lower(), refused[:200])
 
         prev = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".run", "token-" + env.get("COMPOSE_PROJECT_NAME", "default"))
         old_token = open(prev).read().strip() if os.path.exists(prev) else ""

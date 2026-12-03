@@ -21,6 +21,7 @@ tests/check_versions_test.sh > tests/.logs/versions.log 2>&1 || rc=1; tail -1 te
 clean; echo "### Caddy included";            tests/run.sh tests/env.local > tests/.logs/caddy.log 2>&1 || rc=1; summary tests/.logs/caddy.log
 echo "== recovery";  tests/recovery_test.sh > tests/.logs/recovery.log 2>&1 || rc=1; grep -E "^(PASS|FAIL)" tests/.logs/recovery.log
 echo "== upgrade";   tests/upgrade_test.sh > tests/.logs/upgrade.log 2>&1 || rc=1; grep -E "^(PASS|FAIL)" tests/.logs/upgrade.log
+clean; echo "### Agent starts late"; tests/agent_late_test.sh > tests/.logs/agent-late.log 2>&1 || rc=1; grep -E "^(PASS|FAIL)" tests/.logs/agent-late.log
 clean; echo "### Passwords with \$ # \" \\ and spaces"; tests/run.sh tests/env.special > tests/.logs/special.log 2>&1 || rc=1; summary tests/.logs/special.log
 clean; echo "### Traefik included";          tests/run.sh tests/env.traefik-bundled > tests/.logs/traefik-bundled.log 2>&1 || rc=1; summary tests/.logs/traefik-bundled.log
 clean; echo "### Existing Traefik"

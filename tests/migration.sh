@@ -53,6 +53,8 @@ dc up -d --wait --wait-timeout 180 >/dev/null 2>&1 && pass "right admin password
 K=$(cat "$MIG/data/setup/api-key" 2>/dev/null || true)
 n=$(dc exec -T mcp-auth curl -fsS -H "X-API-KEY: $K" http://portainer:9000/api/users/1/tokens 2>/dev/null | grep -o '"description":"portainer-mcp-bundle"' | wc -l | tr -d ' ')
 [ "$n" = 1 ] && pass "migrated data: exactly one bundle API key" || fail "migrated data: $n bundle API keys"
+urls=$(dc exec -T mcp-auth curl -fsS -H "X-API-KEY: $K" http://portainer:9000/api/endpoints 2>/dev/null | grep -o '"URL":"[^"]*"' | tr '\n' ' ')
+echo "$urls" | grep -q '"URL":"tcp://172.31.251.202:9001"' && pass "migrated data: environment points at this bundle's agent" || fail "migrated data: environments $urls"
 dc down -v >/dev/null 2>&1; rm -rf "$MIG"
 
 echo; [ $fails = 0 ] && echo "migration: all checks passed" || echo "migration: $fails check(s) failed"
