@@ -6,7 +6,7 @@ name: ${COMPOSE_PROJECT_NAME:-portainer-mcp-bundle}
 
 services:
   portainer:
-    image: portainer/portainer-ce:${PORTAINER_VERSION:-2.45.4}-alpine
+    image: portainer/portainer-ce:${PORTAINER_VERSION:-2.45.5}-alpine
     restart: unless-stopped
     # The agent environment is added by `setup`, not with -H: Portainer exits for good when -H
     # can't reach an agent that is still starting.
@@ -25,7 +25,7 @@ services:
     networks: [bundle]
 
   agent:
-    image: portainer/agent:${PORTAINER_VERSION:-2.45.4}
+    image: portainer/agent:${PORTAINER_VERSION:-2.45.5}
     # A unique name: Portainer finds its agent by it. Docker allows each name once per server,
     # unlike the alias "agent" that any container on a shared network can have.
     container_name: ${AGENT_NAME:-portainer-mcp-bundle-agent}
