@@ -79,6 +79,8 @@ This backs up Portainer's data to `data/backups/`, fetches the latest version of
 
 New versions arrive here automatically: a daily check proposes an upgrade only once a new Portainer LTS **and** a matching MCP both exist.
 
+If you run a fork of this repository and want that daily check there too, allow it to open pull requests: **Settings ▸ Actions ▸ General ▸ Workflow permissions ▸ "Allow GitHub Actions to create and approve pull requests"**. In an organization, that checkbox must first be turned on in the organization's own Actions settings.
+
 ## More
 
 - [Move an existing Portainer into the bundle](docs/migrate.md)
