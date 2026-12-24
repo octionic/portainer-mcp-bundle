@@ -80,7 +80,7 @@ services:
         ipv4_address: ${MCP_IP:-172.31.250.201}
 
   mcp-auth:
-    image: ghcr.io/sigbit/mcp-auth-proxy:2.11.1
+    image: ghcr.io/sigbit/mcp-auth-proxy:v2.11.5
     restart: unless-stopped
     # The wrapper reads the API key written by `setup` and passes it on as a header.
     entrypoint: ["/bin/sh", "/bundle/proxy-entrypoint.sh"]
